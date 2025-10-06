@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¡A Viajar en el Tiempo con los Verbos! - Taller</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración para usar la fuente Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f9ff; /* Azul claro muy suave */
+        }
+        .tense-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .tense-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 10px rgba(0, 0, 0, 0.15);
+        }
+        .correct-animation {
+            animation: pulse-correct 0.5s;
+        }
+        .incorrect-animation {
+            animation: shake 0.5s;
+        }
+        .opacity-50 { /* Estilo para botones deshabilitados */
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        @keyframes pulse-correct {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0% { transform: translateX(0); }
+    15% { transform: translateX(-5px); }
+    30% { transform: translateX(5px); }
+    45% { transform: translateX(-5px); }
+    60% { transform: translateX(5px); }
+    75% { transform: translateX(-5px); }
+    100% { transform: translateX(0); }
+        }
+    </style>
+    <!-- Imports de Firebase (Mandatorio) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuración de Firebase (OBLIGATORIO)
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        if (firebaseConfig) {
+            setLogLevel('Debug');
+            const app = initializeApp(firebaseConfig);
+            const db = getFirestore(app);
+            const auth = getAuth(app);
+
+            // Autenticación (OBLIGATORIO)
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) {
+                    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : undefined;
+                    try {
+                        if (initialAuthToken) {
+                            await signInWithCustomToken(auth, initialAuthToken);
+                            console.log("Usuario autenticado con token personalizado.");
+                        } else {
+                            await signInAnonymously(auth);
+                            console.log("Usuario autenticado anónimamente.");
+                        }
+                    } catch (error) {
+                        console.error("Error durante la autenticación de Firebase:", error);
+                    }
+                } else {
+                    console.log("Usuario ya autenticado:", user.uid);
+                    window.userId = user.uid; // Exportar el userId para uso futuro
+                }
+            });
+
+            // Solo para cumplir con la estructura obligatoria, aunque no se use Firestore en este taller.
+            window.db = db;
+            window.auth = auth;
+            window.appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        } else {
+            console.warn("Configuración de Firebase no disponible. La aplicación continuará sin persistencia de datos.");
+        }
+    </script>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-3xl shadow-2xl border-b-8 border-yellow-500">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-blue-600 mb-2">
+                🚀 ¡A Viajar en el Tiempo con los Verbos!
+            </h1>
+            <p class="text-xl text-gray-700 font-semibold leading-tight m-0 p-0">Taller Interactivo - 3.er Grado</p>
+            <p class="text-lg text-gray-500 font-medium leading-tight m-0 p-0">Escuela Puente Blanco</p>
+            <p class="text-lg text-gray-500 font-medium leading-tight m-0 p-0">Maestra Betsaida Miranda</p>
+            <div id="score-display" class="mt-4 p-2 bg-yellow-100 rounded-lg inline-block font-bold text-lg text-yellow-800 shadow-md">
+                Puntaje: 0 / 0
+            </div>
+        </header>
+
+        <section id="instructions" class="mb-8 p-4 bg-blue-50 rounded-xl border border-blue-200">
+            <h2 class="text-2xl font-bold text-blue-600 mb-3">Instrucciones:</h2>
+            <p class="text-gray-700">¡Completa los 3 desafíos! Recibirás **retroalimentación inmediata** después de cada respuesta. El objetivo es conseguir la mayor cantidad de puntos. ¡Mucha suerte!</p>
+        </section>
+
+        <!-- Actividad 1: Reconocimiento -->
+        <div id="activity-1" class="mb-10 p-6 bg-pink-50 rounded-2xl border-2 border-pink-300">
+            <h2 class="text-2xl font-bold text-pink-600 mb-4">1. El Tesoro del Tiempo 🕰️ (Reconocimiento)</h2>
+            <p class="mb-4 text-gray-700">Lee la oración. Elige el tiempo verbal (Pasado, Presente o Futuro) al que pertenece el **verbo destacado**.</p>
+            <div id="tense-question" class="text-center p-4 text-xl bg-white rounded-xl shadow-inner mb-6 font-semibold">
+                <!-- La pregunta se inserta aquí -->
+            </div>
+            <div id="tense-options" class="flex flex-col md:flex-row justify-center gap-4">
+                <button data-tense="pasado" class="tense-card p-4 rounded-xl text-white font-bold text-lg bg-red-500 hover:bg-red-600">PASADO (Ayer)</button>
+                <button data-tense="presente" class="tense-card p-4 rounded-xl text-white font-bold text-lg bg-green-500 hover:bg-green-600">PRESENTE (Ahora)</button>
+                <button data-tense="futuro" class="tense-card p-4 rounded-xl text-white font-bold text-lg bg-purple-500 hover:bg-purple-600">FUTURO (Mañana)</button>
+            </div>
+            <div id="tense-feedback" class="mt-4 text-center font-bold text-xl h-8"></div>
+            <button id="next-btn-1" onclick="nextQuestion(1)" class="mt-6 w-full py-3 bg-pink-500 text-white rounded-xl font-bold text-lg hover:bg-pink-600 transition duration-150 opacity-50 cursor-not-allowed" disabled>Siguiente Pregunta</button>
+        </div>
+
+        <!-- Actividad 2: Uso Textual -->
+        <div id="activity-2" class="mb-10 p-6 bg-yellow-50 rounded-2xl border-2 border-yellow-300">
+            <h2 class="text-2xl font-bold text-yellow-600 mb-4">2. Construye la Historia 📝 (Uso)</h2>
+            <p class="mb-4 text-gray-700">Elige la forma correcta del verbo para que la oración tenga sentido.</p>
+            <div id="usage-question" class="text-xl bg-white p-4 rounded-xl shadow-inner mb-4">
+                <!-- La pregunta se inserta aquí -->
+            </div>
+            <div class="flex items-center justify-center gap-2 mb-4">
+                <span id="usage-start" class="text-xl font-semibold"></span>
+                <select id="usage-select" class="p-2 border-2 border-yellow-500 rounded-lg text-lg font-semibold bg-white"></select>
+                <span id="usage-end" class="text-xl font-semibold"></span>
+            </div>
+            <button id="check-btn-2" onclick="checkUsage()" class="w-full py-3 bg-yellow-500 text-white rounded-xl font-bold text-lg hover:bg-yellow-600 transition duration-150">Comprobar</button>
+            <div id="usage-feedback" class="mt-4 text-center font-bold text-xl h-8"></div>
+            <button id="next-btn-2" onclick="nextQuestion(2)" class="mt-6 w-full py-3 bg-yellow-500 text-white rounded-xl font-bold text-lg hover:bg-yellow-600 transition duration-150 opacity-50 cursor-not-allowed" disabled>Siguiente Pregunta</button>
+        </div>
+
+        <!-- Actividad 3: Corrección de Errores -->
+        <div id="activity-3" class="mb-10 p-6 bg-green-50 rounded-2xl border-2 border-green-300">
+            <h2 class="text-2xl font-bold text-green-600 mb-4">3. Detective de Errores 🔎 (Corrección)</h2>
+            <p class="mb-4 text-gray-700">Esta oración tiene un error en el tiempo verbal. Escribe la forma correcta del verbo para arreglar la oración.</p>
+            <div id="correction-sentence" class="text-xl bg-white p-4 rounded-xl shadow-inner mb-6 font-semibold">
+                <!-- La oración con error se inserta aquí -->
+            </div>
+            <div class="flex flex-col md:flex-row items-center gap-4 justify-center">
+                <input type="text" id="correction-input" placeholder="Escribe el verbo correcto aquí" class="p-3 border-2 border-green-500 rounded-lg text-lg flex-grow w-full md:w-auto focus:ring-green-500 focus:border-green-500" />
+                <button id="check-btn-3" onclick="checkCorrection()" class="py-3 px-6 bg-green-500 text-white rounded-xl font-bold text-lg hover:bg-green-600 transition duration-150 w-full md:w-auto">Corregir</button>
+            </div>
+            <div id="correction-feedback" class="mt-4 text-center font-bold text-xl h-8"></div>
+            <button id="next-btn-3" onclick="nextQuestion(3)" class="mt-6 w-full py-3 bg-green-500 text-white rounded-xl font-bold text-lg hover:bg-green-600 transition duration-150 opacity-50 cursor-not-allowed" disabled>Siguiente Pregunta</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Variables de Estado y Datos del Taller ---
+        let score = 0;
+        let totalQuestions = 0;
+        let currentQuestion = [0, 0, 0]; // [Act1_Index, Act2_Index, Act3_Index]
+        let activityCompleted = [false, false, false];
+
+        // DATOS AUMENTADOS Y MEZCLADOS
+        const tenseData = [
+            // Pasado (Past)
+            // Se utiliza text-blue-600 para que el color sea neutral y no dé la pista de la respuesta.
+            { sentence: "Ayer mi abuela <span class='text-blue-600 font-extrabold'>cocinó</span> un pastel.", answer: "pasado" },
+            { sentence: "Los dinosaurios <span class='text-blue-600 font-extrabold'>vivieron</span> hace mucho tiempo.", answer: "pasado" },
+            { sentence: "Mi equipo <span class='text-blue-600 font-extrabold'>ganó</span> el partido el lunes.", answer: "pasado" },
+            { sentence: "Ella <span class='text-blue-600 font-extrabold'>comió</span> pizza en la cena.", answer: "pasado" },
+            // Presente (Present)
+            { sentence: "Ahora yo <span class='text-blue-600 font-extrabold'>leo</span> mi libro favorito.", answer: "presente" },
+            { sentence: "El perro <span class='text-blue-600 font-extrabold'>corre</span> muy rápido en el parque.", answer: "presente" },
+            { sentence: "Mi mamá <span class='text-blue-600 font-extrabold'>trabaja</span> mucho todos los días.", answer: "presente" },
+            // Futuro (Future)
+            { sentence: "Mañana mis amigos <span class='text-blue-600 font-extrabold'>jugarán</span> fútbol.", answer: "futuro" },
+            { sentence: "La próxima semana <span class='text-blue-600 font-extrabold'>viajaremos</span> a la playa.", answer: "futuro" },
+            { sentence: "Nosotros <span class='text-blue-600 font-extrabold'>iremos</span> al cine el sábado.", answer: "futuro" }
+        ].sort(() => Math.random() - 0.5); // 10 preguntas
+
+        const usageData = [
+            { start: "El próximo verano, nosotros ", end: " en la montaña.", verb: "acampar", correct: "acamparemos", options: ["acampábamos", "acampamos", "acamparemos", "acamparán"] },
+            { start: "En este momento, mi hermana ", end: " la mesa.", verb: "poner", correct: "pone", options: ["pondrá", "ponía", "pone", "puso"] },
+            { start: "Anoche, tú ", end: " la película completa.", verb: "ver", correct: "viste", options: ["ve", "verás", "viste", "veremos"] },
+            { start: "Todos los días, el sol ", end: " por el este.", verb: "salir", correct: "sale", options: ["salió", "saldrá", "sale", "salíamos"] },
+            { start: "Cuando sea grande, yo ", end: " una casa enorme.", verb: "tener", correct: "tendré", options: ["tengo", "tuve", "tenía", "tendré"] },
+            { start: "El mes pasado, mi tía ", end: " a visitarnos.", verb: "venir", correct: "vino", options: ["viene", "vendrá", "vino", "venga"] }
+        ].sort(() => Math.random() - 0.5); // 6 preguntas
+
+        const correctionData = [
+            { errorSentence: "El bebé **dormirá** toda la noche de ayer.", errorVerb: "dormirá", correctVerb: "durmió", hint: "¡El evento ya pasó!" },
+            { errorSentence: "Mi papá **trabajó** en su oficina mañana.", errorVerb: "trabajó", correctVerb: "trabajará", hint: "¡El evento viene pronto!" },
+            { errorSentence: "Ellos **comprarán** comida en la tienda ayer.", errorVerb: "comprarán", correctVerb: "compraron", hint: "¡Piensa en el tiempo 'ayer'!" },
+            { errorSentence: "Yo **cantará** una canción en este momento.", errorVerb: "cantará", correctVerb: "canto", hint: "¡La acción es AHORA!" },
+            { errorSentence: "Los niños **juega** en el parque la semana pasada.", errorVerb: "juega", correctVerb: "jugaron", hint: "¡Piensa en el tiempo pasado!" },
+            { errorSentence: "Tú **escribiste** una carta el próximo año.", errorVerb: "escribiste", correctVerb: "escribirás", hint: "¡La acción es en el FUTURO!" }
+        ].sort(() => Math.random() - 0.5); // 6 preguntas
+
+        const dataSets = [tenseData, usageData, correctionData];
+
+        // --- Funciones de Utilidad y Firebase (omitiendo código no relevante para la interfaz) ---
+
+        function updateScoreDisplay() {
+            document.getElementById('score-display').textContent = `Puntaje: ${score} / ${totalQuestions}`;
+        }
+
+        function showFeedback(elementId, isCorrect, message) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.className = `mt-4 text-center font-bold text-xl h-8 ${isCorrect ? 'text-green-600 correct-animation' : 'text-red-600 incorrect-animation'}`;
+        }
+
+        function resetFeedback(elementId) {
+            document.getElementById(elementId).textContent = '';
+        }
+
+        // Función para controlar el estado del botón "Siguiente"
+        function setNextButtonState(activityIndex, enabled) {
+            const btnId = `next-btn-${activityIndex}`;
+            const btn = document.getElementById(btnId);
+            if (btn) {
+                btn.disabled = !enabled;
+                if (enabled) {
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            }
+        }
+
+        // --- Lógica de la Actividad 1: Reconocimiento ---
+        function loadTenseQuestion() {
+            const index = currentQuestion[0];
+            if (index < tenseData.length) {
+                const question = tenseData[index];
+                document.getElementById('tense-question').innerHTML = question.sentence;
+                document.querySelectorAll('#tense-options button').forEach(button => {
+                    button.onclick = () => checkTense(button, question.answer);
+                    
+                    // Resetear clases de color y habilitar botones de opción
+                    button.classList.remove('bg-opacity-50', 'border-4', 'border-white');
+
+                    const tense = button.getAttribute('data-tense');
+                    if (tense === 'pasado') {
+                        button.classList.remove('bg-red-600');
+                        button.classList.add('bg-red-500', 'hover:bg-red-600');
+                    } else if (tense === 'presente') {
+                        button.classList.remove('bg-green-600');
+                        button.classList.add('bg-green-500', 'hover:bg-green-600');
+                    } else if (tense === 'futuro') {
+                        button.classList.remove('bg-purple-600');
+                        button.classList.add('bg-purple-500', 'hover:bg-purple-600');
+                    }
+                    button.disabled = false;
+                });
+                resetFeedback('tense-feedback');
+                setNextButtonState(1, false); // Desactivar "Siguiente Pregunta"
+                document.getElementById('activity-1').scrollIntoView({ behavior: 'smooth' });
+            } else {
+                activityCompleted[0] = true;
+                document.getElementById('tense-question').innerHTML = "✅ ¡TERMINADO! Lograste reconocer todos los verbos.";
+                document.getElementById('tense-options').innerHTML = "";
+            }
+        }
+
+        function checkTense(button, correctAnswer) {
+            document.querySelectorAll('#tense-options button').forEach(btn => btn.disabled = true);
+            const selectedTense = button.getAttribute('data-tense');
+            totalQuestions++;
+
+            if (selectedTense === correctAnswer) {
+                score++;
+                showFeedback('tense-feedback', true, '🎉 ¡Correcto! ¡Muy bien!');
+                button.classList.add('bg-opacity-50', 'border-4', 'border-white');
+            } else {
+                showFeedback('tense-feedback', false, `😔 ¡Incorrecto! La respuesta correcta era: ${correctAnswer.toUpperCase()}`);
+            }
+            updateScoreDisplay();
+            currentQuestion[0]++; // Avanza al siguiente índice de pregunta
+            setNextButtonState(1, true); // Activar "Siguiente Pregunta"
+        }
+
+        // --- Lógica de la Actividad 2: Uso Textual ---
+        function loadUsageQuestion() {
+            const index = currentQuestion[1];
+            if (index < usageData.length) {
+                const question = usageData[index];
+                document.getElementById('usage-start').textContent = question.start;
+                document.getElementById('usage-end').textContent = question.end;
+
+                const select = document.getElementById('usage-select');
+                select.innerHTML = '<option value="" disabled selected>Elige una opción</option>';
+                question.options.forEach(option => {
+                    const opt = document.createElement('option');
+                    opt.value = option;
+                    opt.textContent = option;
+                    select.appendChild(opt);
+                });
+                select.disabled = false;
+                document.getElementById('check-btn-2').disabled = false;
+                resetFeedback('usage-feedback');
+                setNextButtonState(2, false); // Desactivar "Siguiente Pregunta"
+                document.getElementById('activity-2').scrollIntoView({ behavior: 'smooth' });
+            } else {
+                activityCompleted[1] = true;
+                document.getElementById('usage-question').innerHTML = "✅ ¡TERMINADO! Lograste usar todos los verbos correctamente.";
+                document.getElementById('usage-select').style.display = 'none';
+                document.getElementById('usage-start').textContent = "";
+                document.getElementById('usage-end').textContent = "";
+                document.getElementById('check-btn-2').style.display = 'none';
+            }
+        }
+
+        function checkUsage() {
+            const select = document.getElementById('usage-select');
+            const selectedOption = select.value;
+            const question = usageData[currentQuestion[1]];
+            
+            if (!selectedOption) {
+                showFeedback('usage-feedback', false, 'Por favor, elige una opción antes de comprobar.');
+                return;
+            }
+
+            totalQuestions++;
+            select.disabled = true;
+            document.getElementById('check-btn-2').disabled = true;
+
+            if (selectedOption === question.correct) {
+                score++;
+                showFeedback('usage-feedback', true, `✨ ¡Correcto! El verbo "${question.correct}" es perfecto.`);
+            } else {
+                showFeedback('usage-feedback', false, `🤔 ¡Incorrecto! La respuesta correcta era: ${question.correct}`);
+            }
+            updateScoreDisplay();
+            currentQuestion[1]++; // Avanza al siguiente índice de pregunta
+            setNextButtonState(2, true); // Activar "Siguiente Pregunta"
+        }
+
+        // --- Lógica de la Actividad 3: Corrección de Errores ---
+        function loadCorrectionQuestion() {
+            const index = currentQuestion[2];
+            if (index < correctionData.length) {
+                const question = correctionData[index];
+                // Resaltar el verbo con error
+                const highlightedSentence = question.errorSentence.replace(question.errorVerb, `<span class='text-red-600 font-extrabold underline'>${question.errorVerb}</span>`);
+                document.getElementById('correction-sentence').innerHTML = highlightedSentence;
+                document.getElementById('correction-input').value = '';
+                document.getElementById('correction-input').disabled = false;
+                document.getElementById('check-btn-3').disabled = false;
+                resetFeedback('correction-feedback');
+                setNextButtonState(3, false); // Desactivar "Siguiente Pregunta"
+                document.getElementById('activity-3').scrollIntoView({ behavior: 'smooth' });
+            } else {
+                activityCompleted[2] = true;
+                document.getElementById('correction-sentence').innerHTML = "✅ ¡TERMINADO! Eres un(a) excelente detective de verbos.";
+                document.getElementById('correction-input').style.display = 'none';
+                document.getElementById('check-btn-3').style.display = 'none';
+            }
+        }
+
+        function checkCorrection() {
+            const input = document.getElementById('correction-input');
+            const userAnswer = input.value.trim().toLowerCase();
+            const question = correctionData[currentQuestion[2]];
+            
+            if (!userAnswer) {
+                showFeedback('correction-feedback', false, 'Por favor, escribe un verbo antes de corregir.');
+                return;
+            }
+            
+            totalQuestions++;
+            input.disabled = true;
+            document.getElementById('check-btn-3').disabled = true;
+
+            if (userAnswer === question.correctVerb.toLowerCase()) {
+                score++;
+                showFeedback('correction-feedback', true, `🥳 ¡FELICIDADES! La forma correcta es "${question.correctVerb}".`);
+            } else {
+                showFeedback('correction-feedback', false, `❌ ¡Casi! La respuesta correcta era: "${question.correctVerb}". Pista: ${question.hint}`);
+            }
+            updateScoreDisplay();
+            currentQuestion[2]++; // Avanza al siguiente índice de pregunta
+            setNextButtonState(3, true); // Activar "Siguiente Pregunta"
+        }
+
+        // --- Navegación General ---
+        function nextQuestion(activityIndex) {
+            setNextButtonState(activityIndex, false); // Desactivar inmediatamente para evitar doble clic
+
+            if (activityIndex === 1) {
+                loadTenseQuestion();
+            } else if (activityIndex === 2) {
+                loadUsageQuestion();
+            } else if (activityIndex === 3) {
+                loadCorrectionQuestion();
+            }
+
+            // Si todas las actividades están completas, mostrar mensaje final
+            if (activityCompleted.every(status => status)) {
+                // Pequeño modal de felicitación
+                const finalMessage = `¡Taller terminado! 🏆 Tu puntaje final es: ${score} de ${totalQuestions}. ¡Eres un(a) experto(a) en verbos!`;
+                
+                // Restaurar el contenido del encabezado de felicitación
+                const header = document.getElementById('app').querySelector('header');
+                header.innerHTML = `
+                    <h1 class="text-4xl font-bold text-green-600 mb-2">¡Taller Completado!</h1>
+                    <p class="text-2xl text-gray-700 font-semibold">${finalMessage}</p>
+                    <button onclick="initGame()" class="mt-4 py-2 px-6 bg-blue-500 text-white rounded-xl font-bold hover:bg-blue-600 transition duration-150">Volver a Jugar</button>
+                `;
+                
+                // Ocultar secciones
+                document.getElementById('instructions').style.display = 'none';
+                document.getElementById('activity-1').style.display = 'none';
+                document.getElementById('activity-2').style.display = 'none';
+                document.getElementById('activity-3').style.display = 'none';
+
+            }
+        }
+
+        function initGame() {
+            score = 0;
+            totalQuestions = 0;
+            currentQuestion = [0, 0, 0];
+            activityCompleted = [false, false, false];
+            
+            // Mostrar secciones
+            document.getElementById('instructions').style.display = 'block';
+            document.getElementById('activity-1').style.display = 'block';
+            document.getElementById('activity-2').style.display = 'block';
+            document.getElementById('activity-3').style.display = 'block';
+
+            // Restaurar header con los datos de la escuela y maestra
+            const header = document.getElementById('app').querySelector('header');
+            header.innerHTML = `
+                <h1 class="text-4xl font-bold text-blue-600 mb-2">🚀 ¡A Viajar en el Tiempo con los Verbos!</h1>
+                <p class="text-xl text-gray-700 font-semibold leading-tight m-0 p-0">Taller Interactivo - 3.er Grado</p>
+                <p class="text-lg text-gray-500 font-medium leading-tight m-0 p-0">Escuela Puente Blanco</p>
+                <p class="text-lg text-gray-500 font-medium leading-tight m-0 p-0">Maestra Betsaida Miranda</p>
+                <div id="score-display" class="mt-4 p-2 bg-yellow-100 rounded-lg inline-block font-bold text-lg text-yellow-800 shadow-md">
+                    Puntaje: 0 / 0
+                </div>
+            `;
+
+
+            loadTenseQuestion();
+            loadUsageQuestion();
+            loadCorrectionQuestion();
+            updateScoreDisplay(); // Asegurar que el display de puntaje se actualice al inicio
+        }
+
+        // Iniciar el taller cuando la página cargue
+        window.onload = initGame;
+    </script>
+</body>
+</html>
